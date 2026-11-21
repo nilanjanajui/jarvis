@@ -36,10 +36,10 @@
 - ⌨️ **Dedicated Text Command Bar:**
   - Placed in its own dedicated flex container beneath the HUD radar—completely eliminating layout collision with central greetings and live responses.
   - Sits outside the clickable microphone area so typing and mouse interactions never accidentally trigger speech recognition.
-  - Fully accessible keyboard navigation for browsers lacking Web Speech API support (e.g., Firefox).
+  - Keyboard text input as a fallback for browsers without the Web Speech API (e.g., Firefox).
 
 - 🌐 **Vercel Hosted Demo Mode:**
-  - Automatic detection when hosted away from `localhost` with an unreachable desktop daemon.
+  - Automatic detection when the app is served from any host other than `localhost` or `127.0.0.1`.
   - Smooth random-walk simulated telemetry metrics for CPU, RAM, and Disk in [BioMetrics.jsx](src/components/BioMetrics.jsx).
   - Explicit status indicator: `◈ DEMO · SIMULATED HOST DATA`.
   - Desktop-only actions (`open_app`, `volume`, `media`) log safe simulated notifications rather than failing network calls.
@@ -74,7 +74,7 @@ subgraph group_hud["Spatial HUD"]
   node_reactor["Center HUD and reactor<br/>[CenterHUD.jsx]"]
   node_reactor3d["3D Arc Reactor<br/>[ArcReactor3D.jsx]"]
   node_vitals["System vitals<br/>[BioMetrics.jsx]"]
-  node_panels["HUD panels<br/>[SystemDrawer.jsx]"]
+  node_panels["HUD panels<br/>[src/components]"]
   node_tools["HUD tools<br/>[HudTools.jsx]"]
   node_settings["Settings<br/>[SettingsPanel.jsx]"]
 end
@@ -98,7 +98,6 @@ node_user -->|"provides input"| node_app
 node_speech -->|"transcribes voice"| node_app
 node_app -->|"sends chat"| node_chat
 node_chat -->|"requests completion"| node_groq
-node_chat -->|"routes speech"| node_tts
 node_app -.->|"requests audio"| node_tts
 node_tts -->|"requests synthesis"| node_eleven
 
@@ -121,7 +120,7 @@ click node_tts "https://github.com/nilanjanajui/jarvis/blob/main/src/app/api/spe
 click node_reactor "https://github.com/nilanjanajui/jarvis/blob/main/src/components/CenterHUD.jsx"
 click node_reactor3d "https://github.com/nilanjanajui/jarvis/blob/main/src/components/ArcReactor3D.jsx"
 click node_vitals "https://github.com/nilanjanajui/jarvis/blob/main/src/components/BioMetrics.jsx"
-click node_panels "https://github.com/nilanjanajui/jarvis/blob/main/src/components/SystemDrawer.jsx"
+click node_panels "https://github.com/nilanjanajui/jarvis/tree/main/src/components"
 click node_tools "https://github.com/nilanjanajui/jarvis/blob/main/src/components/HudTools.jsx"
 click node_settings "https://github.com/nilanjanajui/jarvis/blob/main/src/components/SettingsPanel.jsx"
 click node_weather "https://github.com/nilanjanajui/jarvis/blob/main/src/app/api/weather/route.js"
@@ -154,11 +153,11 @@ class node_groq,node_speech,node_eleven toneIndigo
 | **Command Bar** | Bottom Center | Dedicated input field with `SEND` button; keyboard-friendly |
 | **System Vitals (BioMetrics)** | Left | CPU load, RAM usage, disk usage, uptime (live telemetry or demo simulation) |
 | **System Metrics Log** | Left | Chronological event logs, state transitions, and diagnostic records |
-| **Audio Visualizer & Neural Sync** | Left | Real-time audio waveform and frequency representation |
-| **System Topology** | Right | Dynamic 3D wireframe network mesh |
-| **Satellite Link** | Right | Orbital coordinates, latitude/longitude, and telemetry latency |
+| **Audio Visualizer & Neural Sync** | Left | Audio visualizer driven by live microphone input when permission is granted (synthesized waveform otherwise); Neural Sync is a decorative simulated panel |
+| **System Topology** | Right | Decorative 3D wireframe network mesh (simulated) |
+| **Satellite Link** | Right | Browser-geolocated city and coordinates (via `/api/weather`) with a simulated latency readout |
 | **Atmospheric Data** | Right | Real-time temperature, condition, humidity, and wind speed via wttr.in |
-| **Security Status** | Right | Firewall status, encryption level, and threat alerts |
+| **Security Status** | Right | Decorative status indicators (simulated; not connected to real security data) |
 | **System Terminal** | Right | Diagnostic initialization messages and pending command prompts |
 | **Process Monitor (Modal)** | Popout | Top resource-consuming processes with PID termination capability |
 
@@ -249,13 +248,13 @@ python agent.py
 
 | Threat | Mitigation | Where | Residual Risk |
 |---|---|---|---|
-| Public API abuse / quota drain | In-memory sliding rate limiting (`30/min` chat/weather, `20/min` speak) and payload size caps | `src/lib/rateLimit.js`, `src/app/api/` | In-memory storage resets on serverless cold starts; client IP spoofing via `x-forwarded-for` |
+| Public API abuse / quota drain | In-memory fixed-window rate limiting (`30/min` chat/weather, `20/min` speak) and payload size caps | `src/lib/rateLimit.js`, `src/app/api/` | In-memory storage resets on serverless cold starts; client IP spoofing via `x-forwarded-for` |
 | Malicious website calling local agent | Loopback bind (`127.0.0.1`), strict `Origin` and `Host` header checks, max payload 16 KB | `agent.py` | Local malicious software or browser zero-day bypassing origin policy |
 | Arbitrary shell execution | Shell-less execution with strict argument parsing and allowlisted commands only; UI confirmation prompt | `agent.py`, `src/components/SystemTerminal.jsx` | Permitted commands (`ls`, `git log`) may reveal sensitive local filenames |
 | Web search prompt injection | System prompt security guidelines and programmatic dropping of sensitive actions when web tools run | `src/app/api/chat/route.js` | Indirect prompt injection can still influence conversational response text |
 | Malicious or non-http(s) URLs | URL protocol validation (`http:`/`https:`) on both client and agent | `src/app/page.js`, `agent.py` | Malicious external sites reachable over standard HTTPS |
 | Chat history role tampering | Strict filtering to keep only `user` and `assistant` roles; caps message count and character lengths | `src/app/api/chat/route.js` | Adversarial multi-turn user conversation nudging model behavior |
-| Memory poisoning (`remember_fact`) | Fact storage blocked if triggered alongside untrusted web search output; character length capped | `src/app/api/chat/route.js` | User can deliberately store inaccurate preferences in local storage |
+| Memory poisoning (`remember_fact`) | `remember` actions are dropped when web tools ran in the same turn; stored facts are limited to the last 50 entries and at most 2000 characters of facts are sent to the model per request | `src/app/api/chat/route.js`, `src/lib/memory.js` | User can deliberately store inaccurate preferences in local storage; stored fact text itself has no length cap |
 | Killing critical processes | Rejection of `pid <= 1`, agent's own PID, parent PID, and non-integer inputs | `agent.py` | Terminating user applications could result in unsaved application state |
 
 ### Architectural Decisions
@@ -265,7 +264,7 @@ python agent.py
 ### Known Limitations & Next Steps
 - **Local Agent Authentication**: The Python daemon lacks bearer token authentication; any local process on the machine running as the user can make HTTP requests to `127.0.0.1:5001`.
 - **Serverless Rate Limiting**: Rate limiter operates in-memory per container instance and relies on `x-forwarded-for`, offering best-effort abuse protection rather than absolute guarantees.
-- **Residual Shell Invocation**: Volume adjustments, media controls, and Windows `start` commands still invoke `shell=True` on hardcoded command strings.
+- **Residual Shell Invocation**: Volume adjustments, media controls, the active-window query, and Windows `start` commands still invoke `shell=True` on hardcoded command strings.
 - **Post-Web URL Opening**: `open_url` remains permitted after web search results, verified only by URL scheme checks.
 - **Automated Security Testing**: Security boundaries and filters are currently verified manually; automated security regression test suites are not yet implemented.
 
