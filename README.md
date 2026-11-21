@@ -233,8 +233,41 @@ python agent.py
 - **Local Host Isolation**: `agent.py` binds exclusively to `127.0.0.1`, ignoring external network calls.
 - **Cross-Origin Protection**: Validates incoming `Origin` and `Host` headers before processing commands.
 - **URI Validation**: URL opening routines enforce strict `http:` / `https:` protocols.
-- **Execution Guard**: Destructive shell patterns (`rm -rf`, raw format commands) are intercepted and rejected.
+- **Execution Guard**: `/shell` runs without a shell and only for an allowlisted set of read-only commands (plus `git status|log|branch`); everything else is rejected.
 - **Rate-Limiting**: Best-effort per-IP limits on `/api/chat`, `/api/speak` and `/api/weather` (in-memory, per serverless instance). They slow abuse and quota drain but are not a hard guarantee.
+
+---
+
+## 🧠 Design Decisions & Threat Model
+
+### Trust Boundaries
+1. **Client Browser**: Untrusted environment containing UI state, local microphone audio, and `localStorage` memory.
+2. **Next.js Backend**: Semi-trusted application boundary holding LLM API keys (`GROQ_API_KEY`, `SERPER_API_KEY`, `ELEVENLABS_API_KEY`) and enforcing sanitization.
+3. **Local Python Agent (`agent.py`)**: Highly privileged local daemon executing OS-level actions; never directly exposed to the internet.
+
+### Threat Matrix
+
+| Threat | Mitigation | Where | Residual Risk |
+|---|---|---|---|
+| Public API abuse / quota drain | In-memory sliding rate limiting (`30/min` chat/weather, `20/min` speak) and payload size caps | `src/lib/rateLimit.js`, `src/app/api/` | In-memory storage resets on serverless cold starts; client IP spoofing via `x-forwarded-for` |
+| Malicious website calling local agent | Loopback bind (`127.0.0.1`), strict `Origin` and `Host` header checks, max payload 16 KB | `agent.py` | Local malicious software or browser zero-day bypassing origin policy |
+| Arbitrary shell execution | Shell-less execution with strict argument parsing and allowlisted commands only; UI confirmation prompt | `agent.py`, `src/components/SystemTerminal.jsx` | Permitted commands (`ls`, `git log`) may reveal sensitive local filenames |
+| Web search prompt injection | System prompt security guidelines and programmatic dropping of sensitive actions when web tools run | `src/app/api/chat/route.js` | Indirect prompt injection can still influence conversational response text |
+| Malicious or non-http(s) URLs | URL protocol validation (`http:`/`https:`) on both client and agent | `src/app/page.js`, `agent.py` | Malicious external sites reachable over standard HTTPS |
+| Chat history role tampering | Strict filtering to keep only `user` and `assistant` roles; caps message count and character lengths | `src/app/api/chat/route.js` | Adversarial multi-turn user conversation nudging model behavior |
+| Memory poisoning (`remember_fact`) | Fact storage blocked if triggered alongside untrusted web search output; character length capped | `src/app/api/chat/route.js` | User can deliberately store inaccurate preferences in local storage |
+| Killing critical processes | Rejection of `pid <= 1`, agent's own PID, parent PID, and non-integer inputs | `agent.py` | Terminating user applications could result in unsaved application state |
+
+### Architectural Decisions
+- **Demo Mode vs. Tunnelling**: Hosted deployments run in demo mode with synthetic metrics instead of tunnelling to the local daemon (e.g. via ngrok or Cloudflare Tunnels), avoiding exposing shell, process termination, and app launching endpoints to the public internet.
+- **Allowlist-Only Shell**: Shell commands run without a shell interpreter (`shell=False`) against an explicit allowlist (`ls`, `uptime`, `df`, `free`, read-only `git`), preventing command chaining (`&&`, `|`) or shell syntax bypasses.
+
+### Known Limitations & Next Steps
+- **Local Agent Authentication**: The Python daemon lacks bearer token authentication; any local process on the machine running as the user can make HTTP requests to `127.0.0.1:5001`.
+- **Serverless Rate Limiting**: Rate limiter operates in-memory per container instance and relies on `x-forwarded-for`, offering best-effort abuse protection rather than absolute guarantees.
+- **Residual Shell Invocation**: Volume adjustments, media controls, and Windows `start` commands still invoke `shell=True` on hardcoded command strings.
+- **Post-Web URL Opening**: `open_url` remains permitted after web search results, verified only by URL scheme checks.
+- **Automated Security Testing**: Security boundaries and filters are currently verified manually; automated security regression test suites are not yet implemented.
 
 ---
 
