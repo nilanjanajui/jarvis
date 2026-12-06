@@ -307,12 +307,17 @@ async function searchWikipedia(query) {
     try {
         const res = await fetch(
             `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`,
-            { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }
+            {
+                // Wikimedia's API etiquette asks for an identifying User-Agent; Node's default is generic
+                headers: { 'User-Agent': 'JarvisAssistant/1.0 (https://github.com/nilanjanajui/jarvis)' },
+                signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+            }
         );
         if (!res.ok) return `No Wikipedia article found for "${query}".`;
         const data = await res.json();
         return `${data.title}: ${data.extract || 'No summary available.'}`;
-    } catch {
+    } catch (err) {
+        console.warn('[wiki] fetch failed:', err?.name, err?.cause?.code || err?.message);
         return `Could not fetch Wikipedia info for "${query}".`;
     }
 }
@@ -518,7 +523,7 @@ async function streamWithRetry(params, onChunk, retries = 1) {
 const MAX_STEPS = 5; // max model calls per request; the last one is forced to answer
 
 export async function POST(req) {
-    if (!rateLimit(req, { limit: 30 })) {
+    if (!rateLimit(req, { limit: 6 })) {
         return Response.json({ error: 'Too many requests' }, { status: 429 });
     }
 

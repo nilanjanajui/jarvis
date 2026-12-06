@@ -1,7 +1,7 @@
 import { DEFAULT_VOICE_ID, VOICES } from '@/lib/voices';
 import { rateLimit } from '@/lib/rateLimit';
 
-const MAX_CHARS = 3000;
+const MAX_CHARS = 1500;
 
 export async function POST(req) {
     if (!rateLimit(req, { limit: 20 })) {

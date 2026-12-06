@@ -514,8 +514,9 @@ def kill_process():
         except (TypeError, ValueError):
             return jsonify({'success': False, 'message': 'Invalid PID'}), 400
 
-        # FIX: also reject negative PIDs and the agent's parent process (usually your terminal)
-        if pid <= 1 or pid in (os.getpid(), os.getppid()):
+        # FIX: reject PID <= 1, the agent itself, and every ancestor (the shell AND the terminal running it)
+        protected = {os.getpid()} | {p.pid for p in psutil.Process().parents()}
+        if pid <= 1 or pid in protected:
             return jsonify({'success': False, 'message': 'Protected system process'}), 403
 
         proc = psutil.Process(pid)
@@ -546,7 +547,10 @@ def parse_safe(command):
     if not argv:
         return None
     if argv[0] in SAFE_CMDS:
-        return argv
+        # flags only (ls -la, df -h, uname -a): no paths, so `ls ~/.ssh` or `ls /etc` is refused
+        if all(re.fullmatch(r'-[A-Za-z0-9]{1,6}', a) for a in argv[1:]):
+            return argv
+        return None
     if (argv[0] == 'git' and len(argv) > 1 and argv[1] in GIT_SUBS
             and all(a in GIT_ARGS for a in argv[2:])):
         return argv
