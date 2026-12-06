@@ -43,3 +43,6 @@ jarvis-env/
 __pycache__/
 
 .claude
+AGENTS.md
+CLAUDE.md
+run-*.txt
