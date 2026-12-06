@@ -10,7 +10,7 @@ export default function RootLayout({ children }) {
     <html lang="en" suppressHydrationWarning>
       <head>
       </head>
-      <body style={{ height: '100vh', overflow: 'hidden' }}>
+      <body suppressHydrationWarning style={{ height: '100vh', overflow: 'hidden' }}>
         {children}
       </body>
     </html>

@@ -214,6 +214,11 @@ body {
 }
 
 
+.jarvis-resized-content > .hud-card {
+  min-height: 100%;
+  margin-bottom: 0 !important;
+}
+
 .hud-card-accented {
   --accent-size: 18px;
 }

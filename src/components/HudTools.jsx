@@ -24,22 +24,40 @@ function Panel({ corner, width, title, onClose, children, dragId }) {
 
     const [pos, setPos] = useState(null);       // null = not yet initialised
     const [dragging, setDragging] = useState(false);
+    const [resizing, setResizing] = useState(false);
+    const [size, setSize] = useState(null);     // { width, height } when resized
+    const panelRef = useRef(null);
     const posRef    = useRef(null);
+    const sizeRef   = useRef(null);
     const offsetRef = useRef({ x: 0, y: 0 });
+    const resizeStartRef = useRef(null);
     const boundsRef = useRef(null);
 
-    // Init: try saved position, fall back to corner
+    useEffect(() => { sizeRef.current = size; }, [size]);
+
+    // Init: try saved position & size, fall back to corner
     useEffect(() => {
         let initial = getCornerPos();
+        let initialSize = null;
         try {
             const saved = localStorage.getItem(`jarvis-pos-${dragId}`);
             if (saved) {
                 const p = JSON.parse(saved);
-                if (typeof p.left === 'number' && isFinite(p.left)) initial = p;
+                if (typeof p.left === 'number' && isFinite(p.left)) initial = { left: p.left, top: p.top };
+                if (typeof p.width === 'number' && isFinite(p.width) && p.width >= 180) {
+                    initialSize = {
+                        width: Math.round(Math.min(p.width, Math.max(180, window.innerWidth - initial.left))),
+                        height: (typeof p.height === 'number' && isFinite(p.height) && p.height >= 120)
+                            ? Math.round(Math.min(p.height, Math.max(120, window.innerHeight - initial.top)))
+                            : null,
+                    };
+                }
             }
         } catch {}
         posRef.current = initial;
+        sizeRef.current = initialSize;
         setPos(initial);
+        setSize(initialSize);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [dragId]);
 
@@ -48,10 +66,12 @@ function Panel({ corner, width, title, onClose, children, dragId }) {
         if (e.target.closest('button, input, textarea, select, [data-no-drag]')) return;
         const cur = posRef.current;
         if (!cur) return;
+        const curW = sizeRef.current?.width || W;
+        const curH = sizeRef.current?.height || panelRef.current?.offsetHeight || 120;
         boundsRef.current = {
             minL: 0, minT: 0,
-            maxL: window.innerWidth  - W,
-            maxT: window.innerHeight - 50,
+            maxL: Math.max(0, window.innerWidth  - curW),
+            maxT: Math.max(0, window.innerHeight - Math.min(curH, 50)),
         };
         offsetRef.current = { x: e.clientX - cur.left, y: e.clientY - cur.top };
         setDragging(true);
@@ -78,7 +98,8 @@ function Panel({ corner, width, title, onClose, children, dragId }) {
             };
             posRef.current = next;
             setPos(next);
-            try { localStorage.setItem(`jarvis-pos-${dragId}`, JSON.stringify(next)); } catch {}
+            const payload = sizeRef.current ? { ...next, ...sizeRef.current } : next;
+            try { localStorage.setItem(`jarvis-pos-${dragId}`, JSON.stringify(payload)); } catch {}
         };
         window.addEventListener('pointermove', move);
         window.addEventListener('pointerup',   up);
@@ -88,41 +109,98 @@ function Panel({ corner, width, title, onClose, children, dragId }) {
         };
     }, [dragging, dragId]);
 
-    // Double-click: snap back to corner
+    // Pointer-down: start resize
+    const onResizePointerDown = useCallback((e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        const curW = sizeRef.current?.width || W;
+        const curH = sizeRef.current?.height || panelRef.current?.offsetHeight || 200;
+        resizeStartRef.current = { x: e.clientX, y: e.clientY, w: curW, h: curH };
+        setResizing(true);
+    }, [W]);
+
+    useEffect(() => {
+        if (!resizing) return;
+        const move = (e) => {
+            const start = resizeStartRef.current;
+            const curPos = posRef.current;
+            if (!start || !curPos) return;
+            const maxW = Math.max(180, window.innerWidth - curPos.left);
+            const maxH = Math.max(120, window.innerHeight - curPos.top);
+            const nextSize = {
+                width: Math.round(Math.min(Math.max(180, start.w + (e.clientX - start.x)), maxW)),
+                height: Math.round(Math.min(Math.max(120, start.h + (e.clientY - start.y)), maxH)),
+            };
+            sizeRef.current = nextSize;
+            setSize(nextSize);
+        };
+        const up = () => {
+            setResizing(false);
+            if (posRef.current && sizeRef.current) {
+                const payload = { ...posRef.current, ...sizeRef.current };
+                try { localStorage.setItem(`jarvis-pos-${dragId}`, JSON.stringify(payload)); } catch {}
+            }
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+        return () => {
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', up);
+        };
+    }, [resizing, dragId]);
+
+    // Double-click: snap back to corner & default size
     const onDoubleClick = useCallback((e) => {
         e.stopPropagation();
         const next = getCornerPos();
         posRef.current = next;
+        sizeRef.current = null;
         setPos(next);
+        setSize(null);
         try { localStorage.removeItem(`jarvis-pos-${dragId}`); } catch {}
     }, [dragId, getCornerPos]);
 
     if (!pos) return null;   // not yet mounted client-side
 
+    const activeW = size?.width || W;
+    const activeH = size?.height ?? null;
+    const scale = W > 0 ? activeW / W : 1;
+    const scaledH = activeH ? Math.round(activeH / scale) : null;
+
     return (
         <div
+            ref={panelRef}
             onPointerDown={onPointerDown}
             onDoubleClick={onDoubleClick}
             style={{
                 position: 'fixed',
                 left: pos.left,
                 top:  pos.top,
-                width: W,
-                zIndex: dragging ? 9999 : 300,
+                width: activeW,
+                height: activeH ?? undefined,
+                overflow: activeH ? 'hidden' : 'visible',
+                zIndex: (dragging || resizing) ? 9999 : 300,
                 cursor: dragging ? 'grabbing' : 'grab',
                 userSelect: 'none',
-                transition: dragging ? 'none' : 'box-shadow 0.2s',
-                boxShadow: dragging
+                transition: (dragging || resizing) ? 'none' : 'box-shadow 0.2s',
+                boxShadow: (dragging || resizing)
                     ? '0 0 40px rgba(0,212,255,0.4), 0 12px 48px rgba(0,0,0,0.75)'
                     : '0 8px 28px rgba(0,212,255,0.1)',
             }}
-            title="Drag to move · double-click to reset"
+            title="Drag to move · resize from corner · double-click to reset"
         >
             <div style={{
                 background: 'rgba(0,12,24,0.92)',
                 border: '1px solid rgba(0,212,255,0.28)',
                 backdropFilter: 'blur(6px)',
                 padding: '12px',
+                width: W,
+                minHeight: scaledH ?? undefined,
+                maxHeight: scaledH ?? undefined,
+                overflowY: scaledH ? 'auto' : 'visible',
+                boxSizing: 'border-box',
+                transform: scale !== 1 ? `scale(${scale})` : undefined,
+                transformOrigin: 'top left',
                 clipPath: 'polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px))',
             }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
@@ -138,6 +216,31 @@ function Panel({ corner, width, title, onClose, children, dragId }) {
                     </span>
                 </div>
                 {children}
+            </div>
+
+            <div
+                data-no-drag
+                onPointerDown={onResizePointerDown}
+                title="Drag to resize · double-click panel to reset"
+                style={{
+                    position: 'absolute',
+                    right: 2,
+                    bottom: 2,
+                    width: 14,
+                    height: 14,
+                    cursor: 'nwse-resize',
+                    touchAction: 'none',
+                    zIndex: 10,
+                    display: 'flex',
+                    alignItems: 'flex-end',
+                    justifyContent: 'flex-end',
+                    padding: 2,
+                }}
+            >
+                <svg width="10" height="10" viewBox="0 0 10 10" style={{ pointerEvents: 'none', opacity: resizing ? 1 : 0.55 }}>
+                    <line x1="9" y1="3" x2="3" y2="9" stroke="#00d4ff" strokeWidth="1.2" />
+                    <line x1="9" y1="7" x2="7" y2="9" stroke="#00d4ff" strokeWidth="1.2" />
+                </svg>
             </div>
         </div>
     );
