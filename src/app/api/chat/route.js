@@ -65,10 +65,13 @@ async function reverseGeocode(coords) {
             `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`,
             { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }
         );
+        if (!res.ok) console.warn('[geo] HTTP', res.status);
         const g = await res.json();
         const city = g.city || g.locality || g.principalSubdivision;
+        if (!city) console.warn('[geo] no city in response:', JSON.stringify(g).slice(0, 200));
         return city ? [city, g.countryName].filter(Boolean).join(', ') : null;
-    } catch {
+    } catch (err) {
+        console.warn('[geo] failed:', err?.name, err?.cause?.code || err?.message);
         return null;
     }
 }
