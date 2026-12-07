@@ -22,7 +22,6 @@ app.config['MAX_CONTENT_LENGTH'] = 16 * 1024
 # No trailing slash on the Vercel URL
 ALLOWED_ORIGINS = [
     "http://localhost:3000",
-    "https://jarvis-theta-indol.vercel.app",
 ]
 # Optional: extra origins, e.g. JARVIS_EXTRA_ORIGINS="http://localhost:3001,http://127.0.0.1:3000"
 ALLOWED_ORIGINS += [o.strip() for o in os.environ.get('JARVIS_EXTRA_ORIGINS', '').split(',') if o.strip()]
