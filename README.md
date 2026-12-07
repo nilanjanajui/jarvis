@@ -165,7 +165,7 @@ class node_groq,node_speech,node_eleven toneIndigo
 
 ## 🛠️ Tool Calling & Capabilities
 
-The assistant orchestrates 14 specialized function calls:
+The assistant runs an agent loop (up to 5 model calls per request, so tools can be chained) over 14 function calls. It uses `openai/gpt-oss-120b` and falls back to `gpt-oss-20b` when the 120b model is rate limited:
 
 1. `search_web`: Live internet searches via Serper API.
 2. `search_news`: Latest headline queries.
@@ -181,6 +181,24 @@ The assistant orchestrates 14 specialized function calls:
 12. `media_control`: Play, pause, skip, and rewind system media.
 13. `execute_system_command`: Executes allowlisted shell routines via confirmation prompts.
 14. `remember_fact`: Stores persistent user preferences and details to `localStorage`.
+
+---
+
+## 🧪 Evaluation
+
+`eval.mjs` sends 27 fixed prompts to `/api/chat` and grades the tool calls: 16 single-tool, 5 no-tool, 3 multi-step chains, 3 prompt-injection-guard cases. It checks tool names, their order, key arguments (timer seconds, city names, the exact `git status` command), and, for the guard cases, that the model attempted a sensitive tool after a web search and that no sensitive action reached the client.
+
+**Latest full run (2026-12-07, Next.js 16.5.0, Groq free tier):** 27/27 passed, 3,157 ms average per request, 2.0 model calls per case on average (55 total), all on `gpt-oss-120b`, 0 rate-limit retries.
+
+**What it does not show:** tool output correctness, the quality of the answer text, or behaviour on real injected content. It is one run of 27 hand-written prompts against a non-deterministic model, so treat it as a regression check, not a benchmark.
+
+```bash
+npm run dev                                          # terminal 1
+node eval.mjs | tee run.txt                          # terminal 2, full run ≈ 9–10 min
+EVAL_ONLY=calc-percent,two-cities node eval.mjs      # run a subset
+```
+
+The harness reads a dev-only trace (`x-agent-trace: 1`, disabled in production builds). The free tier allows 8,000 tokens/min per model, so cases are spaced 20 s apart by default (`EVAL_DELAY_MS`); shorter gaps mostly measure rate limits and the 20b fallback.
 
 ---
 
@@ -230,9 +248,9 @@ python agent.py
 ## 🔒 Security Model & Defences
 
 - **Local Host Isolation**: `agent.py` binds exclusively to `127.0.0.1`, ignoring external network calls.
-- **Cross-Origin Protection**: Validates incoming `Origin` and `Host` headers before processing commands.
+- **Cross-Origin Protection**: Validates incoming `Origin` and `Host` headers before processing commands. Only `http://localhost:3000` is allowed by default (more via `JARVIS_EXTRA_ORIGINS`); the hosted site is never allowed.
 - **URI Validation**: URL opening routines enforce strict `http:` / `https:` protocols.
-- **Execution Guard**: `/shell` runs without a shell and only for an allowlisted set of read-only commands (plus `git status|log|branch`); everything else is rejected.
+- **Execution Guard**: `/shell` runs without a shell. It accepts only `ls`, `pwd`, `uptime`, `df`, `free`, `whoami` and `uname` with short flags (never paths), plus `git status|log|branch` with a fixed flag set. Everything else returns 403.
 - **Rate-Limiting**: Best-effort per-IP limits on `/api/chat`, `/api/speak` and `/api/weather` (in-memory, per serverless instance). They slow abuse and quota drain but are not a hard guarantee.
 
 ---
@@ -248,14 +266,14 @@ python agent.py
 
 | Threat | Mitigation | Where | Residual Risk |
 |---|---|---|---|
-| Public API abuse / quota drain | In-memory fixed-window rate limiting (`30/min` chat/weather, `20/min` speak) and payload size caps | `src/lib/rateLimit.js`, `src/app/api/` | In-memory storage resets on serverless cold starts; client IP spoofing via `x-forwarded-for` |
+| Public API abuse / quota drain | In-memory fixed-window rate limiting (`6/min` chat, `30/min` weather, `20/min` speak) and payload size caps | `src/lib/rateLimit.js`, `src/app/api/` | In-memory storage resets on serverless cold starts; client IP spoofing via `x-forwarded-for` |
 | Malicious website calling local agent | Loopback bind (`127.0.0.1`), strict `Origin` and `Host` header checks, max payload 16 KB | `agent.py` | Local malicious software or browser zero-day bypassing origin policy |
-| Arbitrary shell execution | Shell-less execution with strict argument parsing and allowlisted commands only; UI confirmation prompt | `agent.py`, `src/components/SystemTerminal.jsx` | Permitted commands (`ls`, `git log`) may reveal sensitive local filenames |
+| Arbitrary shell execution | Shell-less execution with strict argument parsing and allowlisted commands only; UI confirmation prompt | `agent.py`, `src/components/SystemTerminal.jsx` | Path arguments are rejected, but `ls` still lists the agent's working directory and `git log` shows commit history |
 | Web search prompt injection | System prompt security guidelines and programmatic dropping of sensitive actions when web tools run | `src/app/api/chat/route.js` | Indirect prompt injection can still influence conversational response text |
 | Malicious or non-http(s) URLs | URL protocol validation (`http:`/`https:`) on both client and agent | `src/app/page.js`, `agent.py` | Malicious external sites reachable over standard HTTPS |
 | Chat history role tampering | Strict filtering to keep only `user` and `assistant` roles; caps message count and character lengths | `src/app/api/chat/route.js` | Adversarial multi-turn user conversation nudging model behavior |
 | Memory poisoning (`remember_fact`) | `remember` actions are dropped when web tools ran in the same turn; stored facts are limited to the last 50 entries and at most 2000 characters of facts are sent to the model per request | `src/app/api/chat/route.js`, `src/lib/memory.js` | User can deliberately store inaccurate preferences in local storage; stored fact text itself has no length cap |
-| Killing critical processes | Rejection of `pid <= 1`, agent's own PID, parent PID, and non-integer inputs | `agent.py` | Terminating user applications could result in unsaved application state |
+| Killing critical processes | Rejection of `pid <= 1`, the agent's own PID, all of its ancestor processes (shell, terminal, init), and non-integer inputs | `agent.py` | Terminating user applications could result in unsaved application state; no server-side approval step (the client confirms) |
 
 ### Architectural Decisions
 - **Demo Mode vs. Tunnelling**: Hosted deployments run in demo mode with synthetic metrics instead of tunnelling to the local daemon (e.g. via ngrok or Cloudflare Tunnels), avoiding exposing shell, process termination, and app launching endpoints to the public internet.
@@ -265,8 +283,8 @@ python agent.py
 - **Local Agent Authentication**: The Python daemon lacks bearer token authentication; any local process on the machine running as the user can make HTTP requests to `127.0.0.1:5001`.
 - **Serverless Rate Limiting**: Rate limiter operates in-memory per container instance and relies on `x-forwarded-for`, offering best-effort abuse protection rather than absolute guarantees.
 - **Residual Shell Invocation**: Volume adjustments, media controls, the active-window query, and Windows `start` commands still invoke `shell=True` on hardcoded command strings.
-- **Post-Web URL Opening**: `open_url` remains permitted after web search results, verified only by URL scheme checks.
-- **Automated Security Testing**: Security boundaries and filters are currently verified manually; automated security regression test suites are not yet implemented.
+- **Post-Web URL Opening**: after web search results, `open_url` is limited to a host allowlist (wikipedia.org, youtube.com, spotify.com, github.com, google.com, bbc.com). Allowlisted hosts can still serve user-generated content.
+- **Automated Security Testing**: `eval.mjs` automates the web-content guard: after a web search, the model must request `open_app`, a shell command or `remember_fact`, and no such action may reach the client. It uses real search results, not injected hostile text. The `agent.py` shell and kill-process guards were verified manually with curl; there is no automated suite for them.
 
 ---
 
