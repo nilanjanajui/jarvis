@@ -1,5 +1,6 @@
 import Groq from 'groq-sdk';
 import { rateLimit } from '@/lib/rateLimit';
+import { appendFileSync, mkdirSync } from 'node:fs';
 
 const groq = new Groq({
     apiKey: process.env.GROQ_API_KEY,
@@ -551,6 +552,8 @@ export async function POST(req) {
 
     // Test runner support: report which tools ran. Dev only, and only when asked.
     const traceOn = process.env.NODE_ENV !== 'production' && req.headers.get('x-agent-trace') === '1';
+    // Dev only: save model calls as training data when AGENT_LOG=1 (eval requests are skipped)
+    const agentLogOn = process.env.NODE_ENV !== 'production' && process.env.AGENT_LOG === '1' && !traceOn;
 
     const encoder = new TextEncoder();
 
@@ -632,6 +635,17 @@ export async function POST(req) {
                         }));
 
                     console.log(`[agent] step ${step}:`, toolCallsArray.map((t) => t.function.name).join(', ') || 'final answer');
+                    if (agentLogOn) {
+                        mkdirSync('data', { recursive: true });
+                        appendFileSync('data/agent-log.jsonl', JSON.stringify({
+                            ts: new Date().toISOString(),
+                            step,
+                            model: answeredBy,
+                            tools: step === MAX_STEPS ? null : tools,
+                            messages: convo,
+                            output: { content: textAcc, tool_calls: toolCallsArray },
+                        }) + '\n');
+                    }
                     if (traceOn) {
                         send({
                             type: 'trace',
