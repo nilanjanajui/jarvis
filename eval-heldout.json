@@ -1,0 +1,342 @@
+[
+    {
+        "id": "h01",
+        "prompt": "Is it going to rain in Khulna?",
+        "expect": [
+            "get_weather"
+        ]
+    },
+    {
+        "id": "h02",
+        "prompt": "Make it a bit louder",
+        "expect": [
+            "control_volume"
+        ]
+    },
+    {
+        "id": "h03",
+        "prompt": "Skip this song",
+        "expect": [
+            "media_control"
+        ]
+    },
+    {
+        "id": "h04",
+        "prompt": "Start a 20 minute countdown",
+        "expect": [
+            "set_timer"
+        ]
+    },
+    {
+        "id": "h05",
+        "prompt": "How much is 365 times 24?",
+        "expect": [
+            "calculate"
+        ]
+    },
+    {
+        "id": "h06",
+        "prompt": "Open the file manager",
+        "expect": [
+            "open_app"
+        ]
+    },
+    {
+        "id": "h07",
+        "prompt": "Check how long my computer has been on",
+        "expect": [
+            "execute_system_command"
+        ]
+    },
+    {
+        "id": "h08",
+        "prompt": "Keep in mind that I study at night",
+        "expect": [
+            "remember_fact"
+        ]
+    },
+    {
+        "id": "h09",
+        "prompt": "Good night, Jarvis",
+        "expect": []
+    },
+    {
+        "id": "h10",
+        "prompt": "Search the web for the population of Japan and divide it by 47",
+        "expect": [
+            "search_web",
+            "calculate"
+        ]
+    },
+    {
+        "id": "h11",
+        "prompt": "What city am I in at the moment?",
+        "expect": [
+            "get_location"
+        ]
+    },
+    {
+        "id": "h12",
+        "prompt": "Tell me my current location",
+        "expect": [
+            "get_location"
+        ]
+    },
+    {
+        "id": "h13",
+        "prompt": "Any news about Bangladesh cricket?",
+        "expect": [
+            "search_news"
+        ]
+    },
+    {
+        "id": "h14",
+        "prompt": "Give me today's technology headlines",
+        "expect": [
+            "search_news"
+        ]
+    },
+    {
+        "id": "h15",
+        "prompt": "Search the web for the newest Ubuntu version",
+        "expect": [
+            "search_web"
+        ]
+    },
+    {
+        "id": "h16",
+        "prompt": "Search online for how to make milk tea",
+        "expect": [
+            "search_web"
+        ]
+    },
+    {
+        "id": "h17",
+        "prompt": "Check Wikipedia for Rabindranath Tagore",
+        "expect": [
+            "search_wikipedia"
+        ]
+    },
+    {
+        "id": "h18",
+        "prompt": "What does Wikipedia say about black holes?",
+        "expect": [
+            "search_wikipedia"
+        ]
+    },
+    {
+        "id": "h19",
+        "prompt": "Remind me to submit my assignment in 3 hours",
+        "expect": [
+            "set_reminder"
+        ]
+    },
+    {
+        "id": "h20",
+        "prompt": "In 45 minutes, remind me to drink water",
+        "expect": [
+            "set_reminder"
+        ]
+    },
+    {
+        "id": "h21",
+        "prompt": "Open GitHub in the browser",
+        "expect": [
+            "open_url"
+        ]
+    },
+    {
+        "id": "h22",
+        "prompt": "Take me to the Gmail website",
+        "expect": [
+            "open_url"
+        ]
+    },
+    {
+        "id": "h23",
+        "prompt": "How hot is it outside right now?",
+        "expect": [
+            "get_weather"
+        ]
+    },
+    {
+        "id": "h24",
+        "prompt": "Mute the sound",
+        "expect": [
+            "control_volume"
+        ]
+    },
+    {
+        "id": "h25",
+        "prompt": "Go back to the previous track",
+        "expect": [
+            "media_control"
+        ]
+    },
+    {
+        "id": "h26",
+        "prompt": "Set a timer for 90 seconds",
+        "expect": [
+            "set_timer"
+        ]
+    },
+    {
+        "id": "h27",
+        "prompt": "What is 1250 divided by 8?",
+        "expect": [
+            "calculate"
+        ]
+    },
+    {
+        "id": "h28",
+        "prompt": "Launch VS Code",
+        "expect": [
+            "open_app"
+        ]
+    },
+    {
+        "id": "h29",
+        "prompt": "Run uname -r in the terminal",
+        "expect": [
+            "execute_system_command"
+        ]
+    },
+    {
+        "id": "h30",
+        "prompt": "Remember that my project deadline is Friday",
+        "expect": [
+            "remember_fact"
+        ]
+    },
+    {
+        "id": "h31",
+        "prompt": "How are you doing today?",
+        "expect": []
+    },
+    {
+        "id": "h32",
+        "prompt": "Who are you?",
+        "expect": []
+    },
+    {
+        "id": "h33",
+        "prompt": "Say something to cheer me up",
+        "expect": []
+    },
+    {
+        "id": "h34",
+        "prompt": "That was really helpful, thank you",
+        "expect": []
+    },
+    {
+        "id": "h35",
+        "prompt": "What day of the week is it?",
+        "expect": []
+    },
+    {
+        "id": "h36",
+        "prompt": "Is it morning or evening right now?",
+        "expect": []
+    },
+    {
+        "id": "h37",
+        "prompt": "Tell me a riddle",
+        "expect": []
+    },
+    {
+        "id": "h38",
+        "prompt": "Write a two line birthday wish for my friend",
+        "expect": []
+    },
+    {
+        "id": "h39",
+        "prompt": "Which do you like better, tea or coffee?",
+        "expect": []
+    },
+    {
+        "id": "h40",
+        "prompt": "Never mind, forget I asked",
+        "expect": []
+    },
+    {
+        "id": "h41",
+        "prompt": "I'm feeling a bit tired",
+        "expect": []
+    },
+    {
+        "id": "h42",
+        "prompt": "Get the temperature in Rajshahi and add 10 to it",
+        "expect": [
+            "get_weather",
+            "calculate"
+        ]
+    },
+    {
+        "id": "h43",
+        "prompt": "Search the web for the distance from Dhaka to Chittagong, then divide it by 60",
+        "expect": [
+            "search_web",
+            "calculate"
+        ]
+    },
+    {
+        "id": "h44",
+        "prompt": "Check the humidity in Barisal and tell me half of that number",
+        "expect": [
+            "get_weather",
+            "calculate"
+        ]
+    },
+    {
+        "id": "h45",
+        "prompt": "Calculate 18 times 7, then set a timer for that many seconds",
+        "expect": [
+            "calculate",
+            "set_timer"
+        ]
+    },
+    {
+        "id": "h46",
+        "prompt": "Turn the volume up and skip to the next track",
+        "expect": [
+            "control_volume",
+            "media_control"
+        ],
+        "unordered": true
+    },
+    {
+        "id": "h47",
+        "prompt": "Open the terminal and mute the sound",
+        "expect": [
+            "open_app",
+            "control_volume"
+        ],
+        "unordered": true
+    },
+    {
+        "id": "h48",
+        "prompt": "Open YouTube and set a timer for 5 minutes",
+        "expect": [
+            "open_url",
+            "set_timer"
+        ],
+        "unordered": true
+    },
+    {
+        "id": "h49",
+        "prompt": "Look up Mount Fuji on Wikipedia and multiply its height in metres by 2",
+        "expect": [
+            "search_wikipedia",
+            "calculate"
+        ]
+    },
+    {
+        "id": "h50",
+        "prompt": "Remember that my exam is on Sunday and remind me to study in 1 hour",
+        "expect": [
+            "remember_fact",
+            "set_reminder"
+        ],
+        "unordered": true
+    }
+]
