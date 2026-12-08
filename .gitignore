@@ -46,3 +46,4 @@ __pycache__/
 AGENTS.md
 CLAUDE.md
 run-*.txt
+data/
