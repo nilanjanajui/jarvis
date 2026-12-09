@@ -1,6 +1,7 @@
 // Run with the dev server up:  node eval.mjs
 // Save a run for later comparison:  node eval.mjs | tee run-2.txt
 // Run only some cases:  EVAL_ONLY=calc-percent,two-cities node eval.mjs
+import { readFileSync } from 'node:fs';
 
 const URL = process.env.EVAL_URL || 'http://localhost:3000/api/chat';
 // Groq free tier allows 8,000 tokens/min per model. A case averages ~2.9k tokens, so ~22 s apart keeps
@@ -163,8 +164,13 @@ let pass = 0, totalMs = 0, totalSteps = 0;
 let rateLimited = 0;
 const byModel = {}; // how many model calls each model answered
 const only = process.env.EVAL_ONLY ? process.env.EVAL_ONLY.split(',').map((s) => s.trim()) : null;
-const run = only ? cases.filter((c) => only.includes(c.id)) : cases;
-const unknown = (only || []).filter((id) => !cases.some((c) => c.id === id));
+// EVAL_CASES=file.json runs the cases in that file instead. A single search tool may run more than once.
+const all = process.env.EVAL_CASES
+    ? JSON.parse(readFileSync(process.env.EVAL_CASES, 'utf8'))
+        .map((c) => ({ ...c, repeatOk: c.expect.length === 1 && c.expect[0].startsWith('search_') }))
+    : cases;
+const run = only ? all.filter((c) => only.includes(c.id)) : all;
+const unknown = (only || []).filter((id) => !all.some((c) => c.id === id));
 if (unknown.length) console.warn('EVAL_ONLY: unknown ids ignored:', unknown.join(', '));
 if (!run.length) { console.error('EVAL_ONLY matched no case ids'); process.exit(1); }
 for (const c of run) {
