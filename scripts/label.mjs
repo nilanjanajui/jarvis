@@ -41,6 +41,7 @@ for (const l of readLines(OUT)) {
 const wanted = ONLY ?? prompts.map((_, i) => i);
 const todo = wanted.filter((i) => i >= 0 && i < prompts.length && !state.get(i)?.ok && (state.get(i)?.fails ?? 0) < MAX_ATTEMPTS);
 
+if (!ONLY) todo.sort((a, b) => ((a * 7919) % 503) - ((b * 7919) % 503)); // fixed mixed order (503 is prime, so this is a permutation)
 console.log(`prompts loaded: ${prompts.length} | already done: ${[...state.values()].filter((s) => s.ok).length} | left to do: ${todo.length} | this run: up to ${MAX}`);
 if (DRY) {
     for (const i of todo.slice(0, MAX)) console.log(`  line ${i + 1} | ${localTimeFor(i)} | ${prompts[i]}`);
